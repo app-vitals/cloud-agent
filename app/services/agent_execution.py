@@ -67,9 +67,7 @@ class AgentExecutionService:
         )
 
         if result.exit_code != 0:
-            logger.warning(
-                f"Failed to add app-vitals marketplace: {result.stderr}"
-            )
+            logger.warning(f"Failed to add app-vitals marketplace: {result.stderr}")
             return
 
         logger.info("Added app-vitals marketplace")

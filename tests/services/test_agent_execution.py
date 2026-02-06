@@ -190,9 +190,17 @@ def test_setup_sandbox_environment_success(mocker):
     assert any("marketplace add app-vitals/marketplace" in str(call) for call in calls)
 
     # Verify plugins were installed
-    assert any("plugin install pr-review@app-vitals-marketplace" in str(call) for call in calls)
-    assert any("plugin install learning-loop@app-vitals-marketplace" in str(call) for call in calls)
-    assert any("plugin install damage-control@app-vitals-marketplace" in str(call) for call in calls)
+    assert any(
+        "plugin install pr-review@app-vitals-marketplace" in str(call) for call in calls
+    )
+    assert any(
+        "plugin install learning-loop@app-vitals-marketplace" in str(call)
+        for call in calls
+    )
+    assert any(
+        "plugin install damage-control@app-vitals-marketplace" in str(call)
+        for call in calls
+    )
 
 
 def test_setup_sandbox_environment_marketplace_add_failure(mocker):
