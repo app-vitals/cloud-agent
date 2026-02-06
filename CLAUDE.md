@@ -109,8 +109,11 @@ uv run python scripts/integration_test.py
 **Note for Novita Sandboxes**: The default `DATABASE_URL` uses local socket connection (`postgresql:///cloudagent?user=postgres`) which requires no password. Simply create the database as shown above and run migrations.
 
 ### Code Quality
+
+**Always run lint and format checks before committing.** CI enforces both.
+
 ```bash
-# Lint and format check
+# Lint and format check (run before committing)
 uv run ruff check .
 uv run ruff format --check .
 
