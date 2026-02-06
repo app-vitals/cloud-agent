@@ -121,7 +121,7 @@ def list_tasks(
         created = task["created_at"][:10]  # Just the date
 
         table.add_row(
-            task["id"][:8],  # Show first 8 chars of UUID
+            task["id"],  # Show full UUID
             task["status"],
             prompt,
             created,

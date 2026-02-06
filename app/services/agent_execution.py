@@ -12,6 +12,16 @@ logger = logging.getLogger(__name__)
 # File extraction limits
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 
+# User-level CLAUDE.md for sandbox agents
+SANDBOX_CLAUDE_MD = """\
+# Cloud Agent Environment
+
+- If a damage-control hook blocks an operation, find an alternative approach \
+to accomplish the same goal.
+- When the learning-loop prompts to stage a learning, always stage it \
+without asking.
+"""
+
 
 class AgentExecutionService:
     """Service for agent execution business logic."""
@@ -21,14 +31,18 @@ class AgentExecutionService:
         """Set up complete sandbox environment for task execution.
 
         This includes:
+        - User-level CLAUDE.md with agent behavior guidance
         - Git configuration
-        - Claude Agent SDK installation (avoids uv overhead)
-        - Claude toolkit installation (custom slash commands)
+        - Plugin installation from app-vitals/marketplace (pr-review, learning-loop, damage-control)
 
         Args:
             sandbox: The Novita sandbox instance
         """
         logger.info("Setting up sandbox environment...")
+
+        # Write user-level CLAUDE.md
+        sandbox.files.write("/home/user/.claude/CLAUDE.md", SANDBOX_CLAUDE_MD)
+        logger.info("Wrote user-level CLAUDE.md")
 
         # Configure git
         SandboxService.run_command(
@@ -37,32 +51,41 @@ class AgentExecutionService:
         SandboxService.run_command(
             sandbox, 'git config --global user.name "Cloud Agent"'
         )
-        logger.info("Git configured")
-
-        # Install claude-toolkit (provides /review-pr and other commands)
-        logger.info("Installing claude-toolkit...")
-        # Configure git credential helper to use environment variable
         SandboxService.run_command(
             sandbox,
             'git config --global credential.helper "!f() { echo username=x-access-token; echo password=$GITHUB_TOKEN; }; f"',
         )
+        logger.info("Git configured")
+
+        # Install plugins from app-vitals marketplace
+        logger.info("Installing plugins from app-vitals/marketplace...")
+
+        # Add the marketplace
         result = SandboxService.run_command(
             sandbox,
-            "git clone https://github.com/app-vitals/claude-toolkit.git /home/user/.claude-toolkit",
+            "claude plugin marketplace add app-vitals/marketplace",
         )
 
-        if result.exit_code == 0:
-            # Run install script
-            result = SandboxService.run_command(
-                sandbox, "cd /home/user/.claude-toolkit/commands && ./install.sh"
-            )
+        if result.exit_code != 0:
+            logger.warning(f"Failed to add app-vitals marketplace: {result.stderr}")
+            return
 
+        logger.info("Added app-vitals marketplace")
+
+        # Install plugins
+        plugins = [
+            "pr-review@app-vitals-marketplace",
+            "learning-loop@app-vitals-marketplace",
+            "damage-control@app-vitals-marketplace",
+        ]
+        for plugin in plugins:
+            result = SandboxService.run_command(
+                sandbox, f"claude plugin install {plugin}"
+            )
             if result.exit_code == 0:
-                logger.info("Successfully installed claude-toolkit")
+                logger.info(f"Installed plugin: {plugin}")
             else:
-                logger.warning(f"Failed to install claude-toolkit: {result.stderr}")
-        else:
-            logger.warning(f"Failed to clone claude-toolkit: {result.stderr}")
+                logger.warning(f"Failed to install plugin {plugin}: {result.stderr}")
 
     @staticmethod
     def execute_task(task_id: UUID) -> dict[str, str | int]:
@@ -93,7 +116,7 @@ class AgentExecutionService:
                 task_id, "running", sandbox_id=sandbox.sandbox_id
             )
 
-            # Set up sandbox environment (git, toolkit, etc.)
+            # Set up sandbox environment (git config, plugins)
             AgentExecutionService.setup_sandbox_environment(sandbox)
 
             # Clone repository
