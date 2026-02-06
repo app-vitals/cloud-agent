@@ -173,8 +173,10 @@ def test_setup_sandbox_environment_success(mocker):
     # Call setup
     AgentExecutionService.setup_sandbox_environment(mock_sandbox)
 
-    # Verify git config was called (2 commands)
-    assert mock_run_command.call_count >= 2
+    # Verify CLAUDE.md was written
+    mock_sandbox.files.write.assert_called_once_with(
+        "/home/user/.claude/CLAUDE.md", mocker.ANY
+    )
 
     # Verify git config commands
     calls = [str(call) for call in mock_run_command.call_args_list]
@@ -182,28 +184,28 @@ def test_setup_sandbox_environment_success(mocker):
         "git config" in str(call) and "user.email" in str(call) for call in calls
     )
     assert any("git config" in str(call) and "user.name" in str(call) for call in calls)
+    assert any("credential.helper" in str(call) for call in calls)
 
-    # Verify toolkit clone was attempted
-    assert any("claude-toolkit" in str(call) for call in calls)
+    # Verify marketplace was added
+    assert any("marketplace add app-vitals/marketplace" in str(call) for call in calls)
+
+    # Verify plugins were installed
+    assert any("plugin install pr-review@app-vitals-marketplace" in str(call) for call in calls)
+    assert any("plugin install learning-loop@app-vitals-marketplace" in str(call) for call in calls)
+    assert any("plugin install damage-control@app-vitals-marketplace" in str(call) for call in calls)
 
 
-def test_setup_sandbox_environment_toolkit_clone_failure(mocker):
-    """Test sandbox setup when toolkit clone fails."""
+def test_setup_sandbox_environment_marketplace_add_failure(mocker):
+    """Test sandbox setup when marketplace add fails."""
     mock_sandbox = MagicMock()
 
-    # Mock run_command: git config succeeds, toolkit clone fails
-    call_count = [0]
-
     def mock_run_command_side_effect(sandbox, command, **kwargs):
-        call_count[0] += 1
         mock_result = MagicMock()
-        # First two calls (git config) succeed
-        if call_count[0] <= 2:
-            mock_result.exit_code = 0
-        else:
-            # Toolkit clone fails
+        if "marketplace add" in command:
             mock_result.exit_code = 1
-            mock_result.stderr = "Failed to clone"
+            mock_result.stderr = "Failed to add marketplace"
+        else:
+            mock_result.exit_code = 0
         return mock_result
 
     mock_run_command = mocker.patch(
@@ -211,29 +213,26 @@ def test_setup_sandbox_environment_toolkit_clone_failure(mocker):
         side_effect=mock_run_command_side_effect,
     )
 
-    # Call setup - should not raise despite toolkit failure
+    # Call setup - should not raise despite marketplace failure
     AgentExecutionService.setup_sandbox_environment(mock_sandbox)
 
-    # Verify git config was still called
-    assert mock_run_command.call_count >= 2
+    # Verify git config was called but no plugin installs attempted
+    calls = [str(call) for call in mock_run_command.call_args_list]
+    assert any("git config" in str(call) for call in calls)
+    assert not any("plugin install" in str(call) for call in calls)
 
 
-def test_setup_sandbox_environment_toolkit_install_failure(mocker):
-    """Test sandbox setup when toolkit install script fails."""
+def test_setup_sandbox_environment_plugin_install_failure(mocker):
+    """Test sandbox setup when a plugin install fails."""
     mock_sandbox = MagicMock()
 
-    call_count = [0]
-
     def mock_run_command_side_effect(sandbox, command, **kwargs):
-        call_count[0] += 1
         mock_result = MagicMock()
-        # Git config + clone succeed
-        if call_count[0] <= 3:
-            mock_result.exit_code = 0
-        else:
-            # Install script fails
+        if "plugin install pr-review" in command:
             mock_result.exit_code = 1
             mock_result.stderr = "Install failed"
+        else:
+            mock_result.exit_code = 0
         return mock_result
 
     mock_run_command = mocker.patch(
@@ -241,11 +240,14 @@ def test_setup_sandbox_environment_toolkit_install_failure(mocker):
         side_effect=mock_run_command_side_effect,
     )
 
-    # Call setup - should not raise despite install failure
+    # Call setup - should not raise despite plugin install failure
     AgentExecutionService.setup_sandbox_environment(mock_sandbox)
 
-    # Verify install was attempted
-    assert mock_run_command.call_count >= 4
+    # Verify all plugins were attempted despite one failure
+    calls = [str(call) for call in mock_run_command.call_args_list]
+    assert any("plugin install pr-review" in str(call) for call in calls)
+    assert any("plugin install learning-loop" in str(call) for call in calls)
+    assert any("plugin install damage-control" in str(call) for call in calls)
 
 
 def test_execute_task_not_found(mocker):
