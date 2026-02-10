@@ -15,8 +15,8 @@ RUN apt-get update && apt-get install -y \
     sudo \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 20.x (LTS) - required for Claude Code
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+# Install Node.js 24.x (Active LTS)
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
@@ -42,9 +42,10 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
     && cp /root/.local/bin/uvx /usr/local/bin/uvx \
     && chmod 755 /usr/local/bin/uv /usr/local/bin/uvx
 
-# Install Claude Code CLI globally
-# Note: This installs to /usr/local which should be accessible
-RUN npm install -g @anthropic-ai/claude-code
+# Install Claude Code CLI (native binary, recommended over deprecated npm method)
+RUN curl -fsSL https://claude.ai/install.sh | bash \
+    && cp /root/.local/bin/claude /usr/local/bin/claude \
+    && chmod 755 /usr/local/bin/claude
 
 # Verify installations
 RUN node --version \
