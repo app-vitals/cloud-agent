@@ -190,12 +190,12 @@ When adding new business logic:
 
 ### Custom Template
 The project uses a custom `cloud-agent-v1` template with pre-installed:
-- Claude Code 2.0
+- Claude Code (native binary)
 - GitHub CLI (gh)
 - uv (Python package manager)
 - PostgreSQL 14
 - Redis 6
-- Node.js 20
+- Node.js 24
 
 Services are started in sandbox with: `start-services`
 
